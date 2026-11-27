@@ -2,56 +2,142 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Mon Chat</title>
 <style>
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: sans-serif; background: #ece5dd; display: flex; flex-direction: column; height: 100vh; }
-  header { background: #075e54; color: #fff; padding: 14px; font-size: 18px; }
-  #messages { flex: 1; overflow-y: auto; padding: 10px; }
-  .msg { max-width: 80%; margin: 6px 0; padding: 8px 12px; border-radius: 10px; background: #fff; word-wrap: break-word; }
-  .moi { background: #dcf8c6; margin-left: auto; }
-  .nom { font-size: 12px; color: #075e54; font-weight: bold; }
-  form { display: flex; padding: 8px; background: #f0f0f0; gap: 6px; }
-  #texte { flex: 1; padding: 10px; border: none; border-radius: 20px; font-size: 16px; }
-  button { background: #075e54; color: #fff; border: none; border-radius: 20px; padding: 10px 18px; font-size: 16px; }
+* { box-sizing: border-box; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; font-family: sans-serif; background: #ece5dd; }
+#login, #chat { position: absolute; inset: 0; display: flex; flex-direction: column; }
+#chat { display: none; }
+header { background: #075e54; color: #fff; padding: 14px; font-size: 18px; display: flex; justify-content: space-between; align-items: center; }
+header button { background: transparent; border: 1px solid #fff; color: #fff; border-radius: 14px; padding: 4px 10px; font-size: 14px; }
+#messages { flex: 1; min-height: 0; overflow-y: auto; padding: 10px; }
+.msg { max-width: 80%; margin: 6px 0; padding: 8px 12px; border-radius: 10px; background: #fff; word-wrap: break-word; }
+.moi { background: #dcf8c6; margin-left: auto; }
+.nom { font-size: 12px; color: #075e54; font-weight: bold; }
+.msg img { max-width: 100%; border-radius: 8px; display: block; margin-top: 4px; }
+.heure { font-size: 11px; color: #888; text-align: right; }
+form { display: flex; padding: 8px; background: #f0f0f0; gap: 6px; align-items: center; }
+#texte { flex: 1; min-width: 0; padding: 10px; border: none; border-radius: 20px; font-size: 16px; }
+button { background: #075e54; color: #fff; border: none; border-radius: 20px; padding: 10px 16px; font-size: 16px; }
+#photo { background: #fff; color: #075e54; font-size: 20px; padding: 6px 12px; }
+#login { justify-content: center; padding: 24px; gap: 12px; background: #075e54; }
+#login h1 { color: #fff; margin: 0 0 8px; text-align: center; }
+#login input { padding: 12px; border: none; border-radius: 10px; font-size: 16px; }
+#login button { background: #25d366; }
+#erreur { color: #ffd0d0; text-align: center; min-height: 20px; }
 </style>
 </head>
 <body>
-<header>Mon Chat</header>
-<div id="messages"></div>
-<form id="form">
-  <input id="texte" placeholder="Écris un message..." autocomplete="off">
-  <button type="submit">Envoyer</button>
-</form>
+<div id="login">
+  <h1>Mon Chat</h1>
+  <input id="nom" placeholder="Ton nom" autocomplete="off">
+  <input id="mdp" type="password" placeholder="Mot de passe">
+  <div id="erreur"></div>
+  <button id="btnLogin" type="button">Connexion</button>
+  <button id="btnRegister" type="button">Créer un compte</button>
+</div>
+<div id="chat">
+  <header><span>Mon Chat</span><button id="quitter" type="button">Quitter</button></header>
+  <div id="messages"></div>
+  <form id="form">
+    <button id="photo" type="button">📷</button>
+    <input id="texte" placeholder="Écris un message..." autocomplete="off">
+    <button type="submit">Envoyer</button>
+  </form>
+  <input id="fichier" type="file" accept="image/*" style="display:none">
+</div>
 <script src="/socket.io/socket.io.js"></script>
 <script>
   const socket = io();
-  let nom = prompt("Ton prénom ?") || "Anonyme";
-  const zone = document.getElementById('messages');
-  const form = document.getElementById('form');
-  const texte = document.getElementById('texte');
+  const $ = function(id) { return document.getElementById(id); };
+  let nom = null;
 
-  form.addEventListener('submit', function(e) {
-    e.preventDefault();
-    if (texte.value.trim() === '') return;
-    socket.emit('message', { nom: nom, texte: texte.value });
-    texte.value = '';
-  });
-
-  socket.on('message', function(data) {
-    const boite = document.createElement('div');
-    boite.className = 'msg' + (data.nom === nom ? ' moi' : '');
+  function afficher(d) {
+    const b = document.createElement('div');
+    b.className = 'msg' + (d.name === nom ? ' moi' : '');
     const n = document.createElement('div');
     n.className = 'nom';
-    n.textContent = data.nom;
-    const t = document.createElement('div');
-    t.textContent = data.texte;
-    boite.appendChild(n);
-    boite.appendChild(t);
-    zone.appendChild(boite);
-    zone.scrollTop = zone.scrollHeight;
+    n.textContent = d.name;
+    b.appendChild(n);
+    if (d.text) {
+      const t = document.createElement('div');
+      t.textContent = d.text;
+      b.appendChild(t);
+    }
+    if (d.image) {
+      const i = document.createElement('img');
+      i.src = d.image;
+      b.appendChild(i);
+    }
+    const h = document.createElement('div');
+    h.className = 'heure';
+    h.textContent = new Date(d.time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    b.appendChild(h);
+    $('messages').appendChild(b);
+    $('messages').scrollTop = $('messages').scrollHeight;
+  }
+
+  function entrer(res) {
+    nom = res.name;
+    localStorage.setItem('chatToken', res.token);
+    $('login').style.display = 'none';
+    $('chat').style.display = 'flex';
+    $('messages').innerHTML = '';
+    res.history.forEach(afficher);
+  }
+
+  function auth(type) {
+    $('erreur').textContent = '';
+    socket.emit(type, { name: $('nom').value, password: $('mdp').value }, function(res) {
+      if (res.ok) entrer(res);
+      else $('erreur').textContent = res.error;
+    });
+  }
+  $('btnLogin').onclick = function() { auth('login'); };
+  $('btnRegister').onclick = function() { auth('register'); };
+
+  socket.on('connect', function() {
+    const t = localStorage.getItem('chatToken');
+    if (t) socket.emit('resume', t, function(res) {
+      if (res.ok) entrer(res);
+      else localStorage.removeItem('chatToken');
+    });
   });
+
+  $('quitter').onclick = function() {
+    localStorage.removeItem('chatToken');
+    location.reload();
+  };
+
+  socket.on('message', afficher);
+
+  $('form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const text = $('texte').value.trim();
+    if (!text) return;
+    socket.emit('message', { text: text });
+    $('texte').value = '';
+  });
+
+  $('photo').onclick = function() { $('fichier').click(); };
+  $('fichier').onchange = function() {
+    const f = $('fichier').files[0];
+    if (!f) return;
+    const img = new Image();
+    const url = URL.createObjectURL(f);
+    img.onload = function() {
+      const s = Math.min(1, 800 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s);
+      c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      socket.emit('message', { image: c.toDataURL('image/jpeg', 0.7) });
+      URL.revokeObjectURL(url);
+      $('fichier').value = '';
+    };
+    img.src = url;
+  };
 </script>
 </body>
 </html>
